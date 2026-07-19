@@ -1,0 +1,20 @@
+{
+  "name": "support-ops",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently -n frontend,server -c cyan,yellow \"npm run dev --prefix frontend\" \"npm run dev --prefix server\"",
+    "dev:frontend": "npm run dev --prefix frontend",
+    "dev:server": "npm run dev --prefix server",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down",
+    "db:logs": "docker compose logs -f postgres",
+    "db:migrate": "npm run db:migrate --prefix server",
+    "db:seed": "npm run db:seed --prefix server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  },
+  "dependencies": {
+    "zod": "^4.4.3"
+  }
+}
