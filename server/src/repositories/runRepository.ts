@@ -1,10 +1,12 @@
 import pool from '../db';
+import { Route } from '../domain/routing';
 import { RunOutput, RunStatus } from '../domain/runs';
 
 export type CreateRunInput = {
   ticketId: string;
   status: RunStatus;
   output: RunOutput | null;
+  route: Route | null;
   model: string;
   request: unknown;
   response: unknown;
@@ -25,14 +27,16 @@ export async function createRun(input: CreateRunInput) {
       `INSERT INTO runs (
          ticket_id, status,
          category, priority, sentiment, short_summary, needs_human_review,
+         is_information_sufficient, route,
          model, request, response, error, latency_ms,
          prompt_tokens, completion_tokens, total_tokens
        )
        VALUES (
          $1, $2,
          $3, $4::ticket_priority, $5, $6, $7,
-         $8, $9, $10, $11, $12,
-         $13, $14, $15
+         $8, $9::run_route,
+         $10, $11, $12, $13, $14,
+         $15, $16, $17
        )
        RETURNING *`,
       [
@@ -43,6 +47,8 @@ export async function createRun(input: CreateRunInput) {
         input.output?.sentiment ?? null,
         input.output?.short_summary ?? null,
         input.output?.needs_human_review ?? null,
+        input.output?.is_information_sufficient ?? null,
+        input.route,
         input.model,
         JSON.stringify(input.request),
         input.response === undefined ? null : JSON.stringify(input.response),
@@ -71,6 +77,8 @@ export async function createRun(input: CreateRunInput) {
             sentiment: input.output?.sentiment ?? null,
             short_summary: input.output?.short_summary ?? null,
             needs_human_review: input.output?.needs_human_review ?? null,
+            is_information_sufficient: input.output?.is_information_sufficient ?? null,
+            route: input.route,
           }),
         ]
       );

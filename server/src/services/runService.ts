@@ -1,22 +1,38 @@
 import { zodResponseFormat } from 'openai/helpers/zod';
-import type { ChatCompletionCreateParamsNonStreaming } from 'openai/resources/chat/completions';
+import type { ChatCompletion, ChatCompletionCreateParamsNonStreaming } from 'openai/resources/chat/completions';
 import { openai } from '../lib/openai';
-import { runOutputSchema, VALID_AI_CATEGORIES } from '../domain/runs';
+import { RunOutput, runOutputSchema, VALID_AI_CATEGORIES } from '../domain/runs';
+import { decideRoute, Route } from '../domain/routing';
 import { NotFoundError } from '../errors';
 import * as runRepository from '../repositories/runRepository';
 import * as ticketRepository from '../repositories/ticketRepository';
 
 const MODEL = process.env.OPENAI_MODEL ?? 'gpt-4o-mini';
 
+interface TriggerRunResult {
+    id: string;
+    status: 'succeeded' | 'failed';
+    output: RunOutput;
+    route: Route;
+    model: string;
+    request: ChatCompletionCreateParamsNonStreaming;
+    response: ChatCompletion;
+    error: string | null;
+    latencyMs: number;
+    promptTokens: number | null;
+    completionTokens: number | null;
+    totalTokens: number | null;
+}
+
 const SYSTEM_PROMPT = `You are a support triage assistant for PiggyVest, a Nigerian B2C savings and investment app. \
 You will be given the text of a single customer support ticket. Classify it and return structured output only.
 
 Guidance:
-- category: pick the single best match from: ${VALID_AI_CATEGORIES.join(', ')}. Use "other" only if nothing else fits.
-- priority: low (general question), medium (account friction), high (blocked from money/access), urgent (lost funds, fraud, unauthorized debit, account compromise).
-- sentiment: the customer's emotional tone.
+- category: pick the single best match from: ${VALID_AI_CATEGORIES.join(', ')}. Use "other" only if nothing else fits. (Independent of information sufficiency.)
 - short_summary: one concise sentence describing the issue.
-- needs_human_review: true if the issue is sensitive, ambiguous, or involves money loss/fraud that a human should review.`;
+- sentiment: the customer's emotional tone.
+- needs_human_review: true only if the issue is sensitive,acute distress / safety, involves money loss / fraud / account compromise that a human must review. (Not for mere vagueness.)
+- is_information_sufficient: judged independently — true if the ticket has enough concrete detail to act on; false if it's too vague and a clarifying question is needed`;
 
 export async function listRuns(ticketId: string) {
   const ticket = await ticketRepository.getTicketWithEvents(ticketId);
@@ -28,7 +44,7 @@ export async function listRuns(ticketId: string) {
   return { runs };
 }
 
-export async function triggerRun(ticketId: string) {
+export async function triggerRun(ticketId: string): Promise<TriggerRunResult> {
   const ticketResult = await ticketRepository.getTicketWithEvents(ticketId);
   if (!ticketResult) {
     throw new NotFoundError('Ticket not found');
@@ -62,6 +78,7 @@ export async function triggerRun(ticketId: string) {
         ticketId,
         status: 'failed',
         output: null,
+        route: null,
         model: MODEL,
         request,
         response: completion,
@@ -71,13 +88,17 @@ export async function triggerRun(ticketId: string) {
         completionTokens: usage?.completion_tokens ?? null,
         totalTokens: usage?.total_tokens ?? null,
       });
-      return { run };
+      return  run ;
     }
+
+    const output = message.parsed;
+    const route = decideRoute(output);
 
     const run = await runRepository.createRun({
       ticketId,
       status: 'succeeded',
-      output: message.parsed,
+      output,
+      route,
       model: MODEL,
       request,
       response: completion,
@@ -87,7 +108,7 @@ export async function triggerRun(ticketId: string) {
       completionTokens: usage?.completion_tokens ?? null,
       totalTokens: usage?.total_tokens ?? null,
     });
-    return { run };
+    return run;
   } catch (error) {
     const latencyMs = Date.now() - startedAt;
 
@@ -95,6 +116,7 @@ export async function triggerRun(ticketId: string) {
       ticketId,
       status: 'failed',
       output: null,
+      route: null,
       model: MODEL,
       request,
       response: null,
@@ -104,6 +126,6 @@ export async function triggerRun(ticketId: string) {
       completionTokens: null,
       totalTokens: null,
     });
-    return { run };
+    return run;
   }
 }

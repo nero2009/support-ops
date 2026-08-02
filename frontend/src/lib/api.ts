@@ -20,6 +20,8 @@ export type RunStatus = 'succeeded' | 'failed';
 
 export type Sentiment = 'positive' | 'negative' | 'neutral';
 
+export type RunRoute = 'escalate_human' | 'policy_answer' | 'clarify' | 'auto_resolve';
+
 export type AnnotationVerdict = 'agree' | 'disagree';
 
 export interface RunAnnotation {
@@ -72,6 +74,8 @@ export interface Run {
   sentiment: Sentiment | null;
   short_summary: string | null;
   needs_human_review: boolean | null;
+  is_information_sufficient: boolean | null;
+  route: RunRoute | null;
   model: string;
   request: unknown;
   response: unknown;

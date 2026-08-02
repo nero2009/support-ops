@@ -136,6 +136,13 @@ const SENTIMENT_COLORS: Record<string, string> = {
   negative: 'bg-red-100 text-red-700',
 }
 
+const ROUTE_COLORS: Record<string, string> = {
+  escalate_human: 'bg-red-100 text-red-800',
+  policy_answer:  'bg-purple-100 text-purple-800',
+  clarify:        'bg-blue-100 text-blue-800',
+  auto_resolve:   'bg-green-100 text-green-700',
+}
+
 const SENTIMENTS: Sentiment[] = ['positive', 'neutral', 'negative']
 
 const NONE = '__none__'
@@ -451,6 +458,21 @@ function AiResultCard({
               {run.needs_human_review && (
                 <Badge className="bg-amber-100 text-amber-800" variant="outline">
                   needs human review
+                </Badge>
+              )}
+              {run.is_information_sufficient === false && (
+                <Badge className="bg-blue-50 text-blue-700 border-blue-200" variant="outline">
+                  insufficient detail
+                </Badge>
+              )}
+              {run.is_information_sufficient === true && (
+                <Badge className="bg-slate-50 text-slate-600 border-slate-200" variant="outline">
+                  sufficient detail
+                </Badge>
+              )}
+              {run.route && (
+                <Badge className={ROUTE_COLORS[run.route]} variant="outline">
+                  route: {run.route.replace(/_/g, ' ')}
                 </Badge>
               )}
             </div>

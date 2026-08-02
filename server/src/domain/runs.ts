@@ -18,6 +18,7 @@ export const VALID_AI_CATEGORIES = [
   'unauthorized_debit',
   'target_savings',
   'app_issue',
+  'safelock_early_withdrawal',
   'other',
 ] as const;
 
@@ -29,6 +30,7 @@ export const runOutputSchema = z.object({
   sentiment: z.enum(VALID_SENTIMENTS),
   short_summary: z.string(),
   needs_human_review: z.boolean(),
+  is_information_sufficient: z.boolean(),  // enough to act on, or too vague?
 });
 
 export type RunOutput = z.infer<typeof runOutputSchema>;
