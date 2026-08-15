@@ -22,6 +22,11 @@ export type Sentiment = 'positive' | 'negative' | 'neutral';
 
 export type RunRoute = 'escalate_human' | 'policy_answer' | 'clarify' | 'auto_resolve';
 
+export interface AutoResolveResult {
+  reply: string;
+  toolRounds: number;
+}
+
 export type AnnotationVerdict = 'agree' | 'disagree';
 
 export interface RunAnnotation {
@@ -192,9 +197,10 @@ export const api = {
         body: JSON.stringify({ note }),
       }),
     triggerRun: (id: string) =>
-      apiFetch<{ run: Run }>(`/api/tickets/${id}/runs`, {
-        method: 'POST',
-      }),
+      apiFetch<{ run: Run; actionResult: AutoResolveResult | null }>(
+        `/api/tickets/${id}/runs`,
+        { method: 'POST' },
+      ),
     listRuns: (id: string) =>
       apiFetch<{ runs: Run[] }>(`/api/tickets/${id}/runs`),
   },

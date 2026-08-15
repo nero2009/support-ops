@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useNavigate } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { api, type TicketPriority, type TicketStatus } from '@/src/lib/api'
 import { Badge } from '@/components/ui/badge'
@@ -27,6 +27,18 @@ const STATUS_TABS: { value: StatusFilter; label: string }[] = [
   { value: 'resolved', label: 'Resolved' },
   { value: 'closed', label: 'Closed' },
 ]
+
+const STATUS_FILTERS = new Set<string>(STATUS_TABS.map(({ value }) => value))
+
+function parseStatusFilter(value: string | null): StatusFilter {
+  if (value && STATUS_FILTERS.has(value)) return value as StatusFilter
+  return 'all'
+}
+
+function parsePage(value: string | null): number {
+  const page = Number(value)
+  return Number.isInteger(page) && page > 0 ? page : 1
+}
 
 const STATUS_COLORS: Record<TicketStatus, string> = {
   open: 'border-blue-200 bg-blue-50 text-blue-700',
@@ -77,9 +89,11 @@ const LIMIT = 20
 
 export default function TicketsPage() {
   const navigate = useNavigate()
-  const [activeTab, setActiveTab] = useState<StatusFilter>('all')
-  const [page, setPage] = useState(1)
+  const [searchParams, setSearchParams] = useSearchParams()
   const [sheetOpen, setSheetOpen] = useState(false)
+
+  const activeTab = parseStatusFilter(searchParams.get('status'))
+  const page = parsePage(searchParams.get('page'))
 
   const { data, isLoading, isFetching, isError } = useQuery({
     queryKey: ['tickets', activeTab, page],
@@ -92,9 +106,27 @@ export default function TicketsPage() {
     placeholderData: (previousData) => previousData,
   })
 
+  function updateSearchParams(
+    updates: { status?: StatusFilter; page?: number },
+    options?: { replace?: boolean },
+  ) {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev)
+      const status = updates.status ?? parseStatusFilter(next.get('status'))
+      const nextPage = updates.page ?? parsePage(next.get('page'))
+
+      if (status === 'all') next.delete('status')
+      else next.set('status', status)
+
+      if (nextPage <= 1) next.delete('page')
+      else next.set('page', String(nextPage))
+
+      return next
+    }, options)
+  }
+
   function handleTabChange(value: string) {
-    setActiveTab(value as StatusFilter)
-    setPage(1)
+    updateSearchParams({ status: value as StatusFilter, page: 1 })
   }
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1
@@ -105,12 +137,12 @@ export default function TicketsPage() {
 
   useEffect(() => {
     if (data && page > totalPages) {
-      setPage(totalPages)
+      updateSearchParams({ page: totalPages }, { replace: true })
     }
   }, [data, page, totalPages])
 
   function goToPage(nextPage: number) {
-    setPage(Math.min(totalPages, Math.max(1, nextPage)))
+    updateSearchParams({ page: Math.min(totalPages, Math.max(1, nextPage)) })
   }
 
   return (

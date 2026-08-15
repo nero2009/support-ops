@@ -1,0 +1,155 @@
+- ticket_key: withdrawal-otp-failed
+
+  source_ticket:
+    body: >
+      Please, I have been trying to withdraw for almost 3 hours.
+      OTP has not been sent.
+    source: adapted_public_post
+
+  fictional_state:
+    platform_account:
+      status: active
+      kyc_status: verified
+
+    wallets:
+      - kind: flex_naira
+        available_balance_kobo: 5000000
+
+    savings_plans: []
+
+    money_movements:
+      - type: withdrawal
+        status: pending
+        amount_kobo: 3000000
+
+    funding_instructions: []
+
+    account_events:
+      - type: otp_requested
+        result: delivery_failed
+
+    service_incidents: []
+
+  evidence_available:
+    - platform_account
+    - wallet
+    - money_movement
+    - account_events
+
+- ticket_key: withdrawal-blocked-incorrect-password
+
+  source_ticket:
+    body: >
+      Piggy, what is happening with withdrawal. Do I have to change pin every single time I want to withdraw? Now, I've been blocked. 
+      Seamless is becoming far from you o
+    source: adapted_public_post
+
+  fictional_state:
+    platform_account:
+      status: blocked
+      kyc_status: verified
+
+    wallets:
+      - kind: flex_naira
+        available_balance_kobo: 5000000
+
+    savings_plans: []
+
+    money_movements:
+      - type: withdrawal
+        status: pending
+        amount_kobo: 3000000
+
+    funding_instructions: []
+
+    account_events:
+      - type: withdrawal
+        result: invalid_password
+
+    service_incidents: []
+
+  evidence_available:
+    - platform_account
+    - wallet
+    - money_movement
+    - account_events
+
+- ticket_key: withdrawal-blocked-no-kyc
+
+  source_ticket:
+    body: >
+      Pyou people should unflag my account @piggyvest this is not what they told me before opening a piggyvest account. 
+      Release my money to me @piggyvest
+    source: adapted_public_post
+
+  fictional_state:
+    platform_account:
+      status: blocked
+      kyc_status: Unverified
+
+    wallets:
+      - kind: flex_naira
+        available_balance_kobo: 5000000
+
+    savings_plans: []
+
+    money_movements:
+      - type: withdrawal
+        status: pending
+        amount_kobo: 3000000
+
+    funding_instructions: []
+
+    account_events:
+      - type: kyc
+        result: pending
+      - type: withdrawal
+        result: pending_kyc
+
+    service_incidents: []
+
+  evidence_available:
+    - platform_account
+    - wallet
+    - money_movement
+    - account_events
+
+- ticket_key: withdrawal-blocked-no-kyc
+
+  source_ticket:
+    body: >
+      Pyou people should unflag my account @piggyvest this is not what they told me before opening a piggyvest account. 
+      Release my money to me @piggyvest
+    source: adapted_public_post
+
+  fictional_state:
+    platform_account:
+      status: blocked
+      kyc_status: Unverified
+
+    wallets:
+      - kind: flex_naira
+        available_balance_kobo: 5000000
+
+    savings_plans: []
+
+    money_movements:
+      - type: withdrawal
+        status: pending
+        amount_kobo: 3000000
+
+    funding_instructions: []
+
+    account_events:
+      - type: kyc
+        result: pending
+      - type: withdrawal
+        result: pending_kyc
+
+    service_incidents: []
+
+  evidence_available:
+    - platform_account
+    - wallet
+    - money_movement
+    - account_events
