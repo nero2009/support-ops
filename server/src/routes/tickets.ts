@@ -2,6 +2,7 @@ import { Router } from 'express';
 import * as ticketService from '../services/ticketService';
 import * as runService from '../services/runService';
 import { handlePolicyAnswer } from '../services/policyService';
+import { autoResolve } from '../services/autoResolveService';
 
 const router = Router();
 
@@ -67,24 +68,17 @@ router.post('/:id/notes', async (req, res) => {
 router.post('/:id/runs', async (req, res) => {
   const { id } = req.params;
 
-  const result = await runService.triggerRun(id);
-
+  const run = await runService.triggerRun(id);
 
   // use the route to determine the next action(tool calling)
-  // const { route, output} = result;
-  // console.log(route);
-  // let response:  = null 
-  // switch (route) {
-  //   case 'escalate_human':
-  //     break;
-  //   case 'policy_answer':
-  //     const ticketBody = await ticketService.getTicket(id);
-  //     response = await handlePolicyAnswer(ticketBody.ticket.body, output.category ?? undefined );
-  //     break;
-  //   case 'clarify':
-  //     break;
-  // }
-  res.status(201).json(result);
+  let actionResult: { reply: string; toolRounds: number } | null = null;
+  switch (run.route) {
+    case 'auto_resolve':
+      actionResult = await autoResolve(id);
+      break;
+  }
+
+  res.status(201).json({ run, actionResult });
 });
 
 // GET /api/tickets/:id/runs — run history for a ticket

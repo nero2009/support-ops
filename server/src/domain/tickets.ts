@@ -27,3 +27,46 @@ export const PRIORITY_SORT_ORDER: Record<TicketPriority, number> = {
   medium: 3,
   low:    4,
 };
+
+export const VALID_TICKET_EVENT_TYPES = [
+  'ticket_created',
+  'status_changed',
+  'run_completed',
+  'note_added',
+  'priority_changed',
+  'category_changed',
+] as const;
+
+export type TicketEventType = (typeof VALID_TICKET_EVENT_TYPES)[number];
+
+export type Customer = {
+  id: string;
+  name: string;
+  twitter_handle: string;
+  created_at: Date;
+};
+
+export type Ticket = {
+  id: string;
+  customer_id: string;
+  body: string;
+  source: string;
+  status: TicketStatus;
+  tweeted_at: Date | null;
+  created_at: Date;
+  updated_at: Date;
+  priority: TicketPriority | null;
+  category: string | null;
+};
+
+export type TicketWithCustomer = Ticket & {
+  customer: Customer;
+};
+
+export type TicketEvent = {
+  id: string;
+  ticket_id: string;
+  event_type: TicketEventType;
+  payload: Record<string, unknown> | null;
+  created_at: Date;
+};

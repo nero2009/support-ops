@@ -1,6 +1,13 @@
 import pool from '../db';
 import { ConflictError } from '../errors';
-import { TicketPriority, TicketStatus } from '../domain/tickets';
+import {
+  Customer,
+  Ticket,
+  TicketEvent,
+  TicketPriority,
+  TicketStatus,
+  TicketWithCustomer,
+} from '../domain/tickets';
 
 export type ListTicketsOptions = {
   status: TicketStatus | null;
@@ -17,7 +24,7 @@ export async function listTickets({ status, page, limit }: ListTicketsOptions) {
   const offsetParam = status ? 3 : 2;
 
   const [dataResult, countResult] = await Promise.all([
-    pool.query(
+    pool.query<TicketWithCustomer>(
       `SELECT t.*, row_to_json(c.*) AS customer
        FROM tickets t
        JOIN customers c ON c.id = t.customer_id
@@ -34,7 +41,7 @@ export async function listTickets({ status, page, limit }: ListTicketsOptions) {
        LIMIT $${limitParam} OFFSET $${offsetParam}`,
       dataParams
     ),
-    pool.query(
+    pool.query<{ total: number }>(
       `SELECT COUNT(*)::int AS total FROM tickets t ${whereClause}`,
       status ? [status] : []
     ),
@@ -42,27 +49,29 @@ export async function listTickets({ status, page, limit }: ListTicketsOptions) {
 
   return {
     data: dataResult.rows,
-    total: countResult.rows[0].total as number,
+    total: countResult.rows[0].total,
     page,
     limit,
   };
 }
 
-export async function getTicketBody(id: string) {
+export async function getTicketBody(id: string): Promise<string | null> {
   const { rows } = await pool.query<{ body: string }>('SELECT body FROM tickets WHERE id = $1', [id]);
   return rows[0]?.body ?? null;
 }
 
-export async function getTicketWithEvents(id: string) {
+export async function getTicketWithEvents(
+  id: string
+): Promise<{ ticket: TicketWithCustomer; events: TicketEvent[] } | null> {
   const [ticketResult, eventsResult] = await Promise.all([
-    pool.query(
+    pool.query<TicketWithCustomer>(
       `SELECT t.*, row_to_json(c.*) AS customer
        FROM tickets t
        JOIN customers c ON c.id = t.customer_id
        WHERE t.id = $1`,
       [id]
     ),
-    pool.query(
+    pool.query<TicketEvent>(
       `SELECT * FROM ticket_events WHERE ticket_id = $1 ORDER BY created_at ASC`,
       [id]
     ),
@@ -75,7 +84,7 @@ export async function getTicketWithEvents(id: string) {
   return { ticket: ticketResult.rows[0], events: eventsResult.rows };
 }
 
-export async function updateTicketStatus(id: string, status: TicketStatus) {
+export async function updateTicketStatus(id: string, status: TicketStatus): Promise<Ticket | null> {
   const client = await pool.connect();
 
   try {
@@ -92,7 +101,7 @@ export async function updateTicketStatus(id: string, status: TicketStatus) {
     }
 
     const previousStatus = currentResult.rows[0].status;
-    const { rows } = await client.query(
+    const { rows } = await client.query<Ticket>(
       `UPDATE tickets SET status = $1::ticket_status, updated_at = NOW()
        WHERE id = $2 RETURNING *`,
       [status, id]
@@ -114,8 +123,8 @@ export async function updateTicketStatus(id: string, status: TicketStatus) {
   }
 }
 
-export async function addTicketNote(id: string, note: string) {
-  const { rows } = await pool.query(
+export async function addTicketNote(id: string, note: string): Promise<TicketEvent | null> {
+  const { rows } = await pool.query<TicketEvent>(
     `INSERT INTO ticket_events (ticket_id, event_type, payload)
      SELECT id, 'note_added', $2
      FROM tickets
@@ -127,7 +136,7 @@ export async function addTicketNote(id: string, note: string) {
   return rows[0] ?? null;
 }
 
-export async function updateTicketCategory(id: string, category: string) {
+export async function updateTicketCategory(id: string, category: string): Promise<Ticket | null> {
   const client = await pool.connect();
 
   try {
@@ -145,7 +154,7 @@ export async function updateTicketCategory(id: string, category: string) {
 
     const previousCategory = currentResult.rows[0].category;
 
-    const { rows } = await client.query(
+    const { rows } = await client.query<Ticket>(
       `UPDATE tickets SET category = $1, updated_at = NOW() WHERE id = $2 RETURNING *`,
       [category, id]
     );
@@ -166,7 +175,7 @@ export async function updateTicketCategory(id: string, category: string) {
   }
 }
 
-export async function updateTicketPriority(id: string, priority: TicketPriority) {
+export async function updateTicketPriority(id: string, priority: TicketPriority): Promise<Ticket | null> {
   const client = await pool.connect();
 
   try {
@@ -184,7 +193,7 @@ export async function updateTicketPriority(id: string, priority: TicketPriority)
 
     const previousPriority = currentResult.rows[0].priority;
 
-    const { rows } = await client.query(
+    const { rows } = await client.query<Ticket>(
       `UPDATE tickets SET priority = $1::ticket_priority, updated_at = NOW()
        WHERE id = $2 RETURNING *`,
       [priority, id]
@@ -214,13 +223,13 @@ export type CreateTicketInput = {
   source: string;
 };
 
-export async function createTicket(input: CreateTicketInput) {
+export async function createTicket(input: CreateTicketInput): Promise<TicketWithCustomer> {
   const client = await pool.connect();
 
   try {
     await client.query('BEGIN');
 
-    const { rows: customerRows } = await client.query(
+    const { rows: customerRows } = await client.query<Customer>(
       `INSERT INTO customers (name, twitter_handle)
        VALUES ($1, $2)
        ON CONFLICT (twitter_handle) DO UPDATE SET name = EXCLUDED.name
@@ -229,7 +238,7 @@ export async function createTicket(input: CreateTicketInput) {
     );
     const customer = customerRows[0];
 
-    const { rows: ticketRows } = await client.query(
+    const { rows: ticketRows } = await client.query<Ticket>(
       `INSERT INTO tickets (customer_id, body, source, tweeted_at)
        VALUES ($1, $2, $3, $4)
        RETURNING *`,
